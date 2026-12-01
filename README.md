@@ -1,2 +1,5 @@
-# verificar-diplomas
-Verificador público de diplomas de Ingeniería en Soluciones. Los datos están cifrados: sin el código del diploma no se puede ver ningún nombre.
+# Verificador de diplomas
+
+Página de verificación de los diplomas de Ingeniería en Soluciones. Se consulta con el código impreso en el diploma (o escaneando su QR).
+
+Los datos están cifrados: sin el código de un diploma no se puede ver ningún nombre.

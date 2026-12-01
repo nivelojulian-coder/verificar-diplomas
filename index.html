@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Verificar diploma</title>
+<style>
+  :root { --carmesi:#CB0842; --hondo:#952344; --grafito:#515056; --oscuro:#1E1D22; --rosa:#FAE8EA; --fondo:#ffffff; --texto:#1E1D22; --tarjeta:#ffffff; --borde:#d9d7dc; --ok:#17603b; --okfondo:#e6f4ec; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --fondo:#17161a; --texto:#f1f0f3; --tarjeta:#222127; --borde:#3a3941; --rosa:#3a1f27; --grafito:#b9b7bf; --ok:#7fdca8; --okfondo:#16302348; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--fondo); color:var(--texto); line-height:1.5; }
+  header { border-bottom:4px solid var(--carmesi); padding:14px 16px; display:flex; align-items:center; gap:12px; }
+  header img { width:44px; height:44px; }
+  header strong { display:block; font-size:1.05rem; }
+  header span { color:var(--grafito); font-size:.8rem; letter-spacing:.04em; }
+  main { max-width:560px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:1.4rem; margin:.2rem 0 .4rem; }
+  p.lead { color:var(--grafito); margin:0 0 1.2rem; }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  input[type=text] { flex:1 1 220px; min-height:48px; padding:10px 12px; font-size:1rem; border:1px solid var(--borde); border-radius:8px; background:var(--tarjeta); color:var(--texto); font-family: ui-monospace, Consolas, monospace; letter-spacing:.04em; text-transform:uppercase; }
+  button { min-height:48px; padding:10px 18px; font-size:1rem; font-weight:700; color:#fff; background:var(--carmesi); border:0; border-radius:8px; cursor:pointer; }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--hondo); outline-offset:2px; }
+  #resultado { margin-top:20px; }
+  .tarjeta { border:1px solid var(--borde); border-radius:10px; padding:16px; background:var(--tarjeta); }
+  .ok { border-color:var(--ok); background:var(--okfondo); }
+  .mal { border-color:var(--carmesi); background:var(--rosa); }
+  .estado { font-weight:800; font-size:1.1rem; margin:0 0 .6rem; }
+  .ok .estado { color:var(--ok); } .mal .estado { color:var(--carmesi); }
+  dl { margin:0; display:grid; grid-template-columns: max-content 1fr; gap:6px 14px; }
+  dt { color:var(--grafito); font-size:.9rem; } dd { margin:0; font-weight:600; }
+  small { display:block; margin-top:14px; color:var(--grafito); }
+  noscript { display:block; margin-top:16px; color:var(--carmesi); }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.svg" alt="" width="44" height="44">
+  <div><strong>Ingeniería en Soluciones</strong><span>VERIFICACIÓN DE DIPLOMAS</span></div>
+</header>
+<main>
+  <h1>Verificar un diploma</h1>
+  <p class="lead">Escribe el código impreso en el diploma o escanea su QR.</p>
+  <form id="f" autocomplete="off">
+    <input type="text" id="codigo" name="codigo" placeholder="CAP-XXXX-XXXX-XXXX-XXXX" aria-label="Código del diploma" maxlength="40" required>
+    <button type="submit">Verificar</button>
+  </form>
+  <div id="resultado" role="status" aria-live="polite"></div>
+  <noscript>Esta página necesita JavaScript para verificar el código.</noscript>
+</main>
+<script>
+(function () {
+  'use strict';
+  var enc = new TextEncoder();
+  var SAL_INDICE = 'ies-capacitacion-idx', SAL_CLAVE = 'ies-capacitacion-key';
+  var salida = document.getElementById('resultado');
+  var datos = null;
+
+  function canon(s) {
+    s = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^CAP[0-9A-F]{16}$/.test(s)) return null;
+    return 'CAP-' + s.slice(3, 7) + '-' + s.slice(7, 11) + '-' + s.slice(11, 15) + '-' + s.slice(15, 19);
+  }
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function b64(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  async function derivar(codigo, sal, iter) {
+    var k = await crypto.subtle.importKey('raw', enc.encode(codigo), 'PBKDF2', false, ['deriveBits']);
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(sal), iterations: iter }, k, 256);
+  }
+  function tarjeta(clase, estado, filas, nota) {
+    salida.textContent = '';
+    var t = document.createElement('div'); t.className = 'tarjeta ' + clase;
+    var p = document.createElement('p'); p.className = 'estado'; p.textContent = estado; t.appendChild(p);
+    if (filas) {
+      var dl = document.createElement('dl');
+      filas.forEach(function (f) {
+        var dt = document.createElement('dt'); dt.textContent = f[0];
+        var dd = document.createElement('dd'); dd.textContent = f[1];
+        dl.appendChild(dt); dl.appendChild(dd);
+      });
+      t.appendChild(dl);
+    }
+    if (nota) { var s = document.createElement('small'); s.textContent = nota; t.appendChild(s); }
+    salida.appendChild(t);
+  }
+  async function verificar(entrada) {
+    var c = canon(entrada);
+    if (!c) { tarjeta('mal', 'Código con formato inválido', null, 'El código tiene la forma CAP-XXXX-XXXX-XXXX-XXXX (números 0-9 y letras A-F).'); return; }
+    salida.textContent = 'Verificando…';
+    try {
+      if (!datos) {
+        var r = await fetch('datos.json', { cache: 'no-store' });
+        if (!r.ok) throw new Error('registro no disponible');
+        datos = await r.json();
+      }
+      var idx = hex(await derivar(c, SAL_INDICE, datos.iteraciones));
+      var e = datos.entradas[idx];
+      if (!e) { tarjeta('mal', 'Diploma no encontrado', null, 'Ese código no está en el registro. Revisa que lo hayas escrito bien; si el problema sigue, contacta al emisor del diploma.'); return; }
+      var clave = await crypto.subtle.importKey('raw', await derivar(c, SAL_CLAVE, datos.iteraciones), 'AES-GCM', false, ['decrypt']);
+      var claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(e.iv) }, clave, b64(e.ct));
+      var d = JSON.parse(new TextDecoder().decode(claro));
+      tarjeta('ok', 'Diploma válido', [
+        ['A nombre de', d.nombre], ['Programa', d.curso], ['Duración', d.horas + ' horas'], ['Modalidad', d.modalidad],
+        ['Emitido en', d.ciudad + ', el ' + d.fecha], ['Emitido por', d.emisor], ['Código', c]
+      ], 'Constancia de participación en una capacitación.');
+    } catch (err) {
+      tarjeta('mal', 'No se pudo verificar', null, 'Hubo un problema al consultar el registro. Inténtalo de nuevo en unos minutos.');
+    }
+  }
+  document.getElementById('f').addEventListener('submit', function (ev) { ev.preventDefault(); verificar(document.getElementById('codigo').value); });
+  var q = new URLSearchParams(location.search).get('codigo');
+  if (q) { document.getElementById('codigo').value = q; verificar(q); }
+})();
+</script>
+</body>
+</html>
