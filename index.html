@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Verificar diploma</title>
+<title>Verificar certificado</title>
 <style>
   :root { --carmesi:#CB0842; --hondo:#952344; --grafito:#515056; --oscuro:#1E1D22; --rosa:#FAE8EA; --fondo:#ffffff; --texto:#1E1D22; --tarjeta:#ffffff; --borde:#d9d7dc; --ok:#17603b; --okfondo:#e6f4ec; }
   @media (prefers-color-scheme: dark) {
@@ -41,7 +41,7 @@
   <div><strong>Ingeniería en Soluciones</strong><span>VERIFICACIÓN DE DIPLOMAS</span></div>
 </header>
 <main>
-  <h1>Verificar un diploma</h1>
+  <h1>Verificar certificado</h1>
   <p class="lead">Escribe el código impreso en el diploma o escanea su QR.</p>
   <form id="f" autocomplete="off">
     <input type="text" id="codigo" name="codigo" placeholder="CAP-XXXX-XXXX-XXXX-XXXX" aria-label="Código del diploma" maxlength="40" required>
@@ -87,7 +87,7 @@
   }
   async function verificar(entrada) {
     var c = canon(entrada);
-    if (!c) { tarjeta('mal', 'Código con formato inválido', null, 'El código tiene la forma CAP-XXXX-XXXX-XXXX-XXXX (números 0-9 y letras A-F).'); return; }
+    if (!c) { tarjeta('mal', 'No existe ningún certificado con el código ' + String(entrada || '').toUpperCase() + '.', null, 'El código tiene la forma CAP-XXXX-XXXX-XXXX-XXXX (números 0-9 y letras A-F).'); return; }
     salida.textContent = 'Verificando…';
     try {
       if (!datos) {
@@ -97,11 +97,13 @@
       }
       var idx = hex(await derivar(c, SAL_INDICE, datos.iteraciones));
       var e = datos.entradas[idx];
-      if (!e) { tarjeta('mal', 'Diploma no encontrado', null, 'Ese código no está en el registro. Revisa que lo hayas escrito bien; si el problema sigue, contacta al emisor del diploma.'); return; }
+      if (!e) { tarjeta('mal', 'No existe ningún certificado con el código ' + c + '.', null, 'Ese código no está en el registro. Revisa que lo hayas escrito bien; si el problema sigue, contacta al emisor del diploma.'); return; }
       var clave = await crypto.subtle.importKey('raw', await derivar(c, SAL_CLAVE, datos.iteraciones), 'AES-GCM', false, ['decrypt']);
       var claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(e.iv) }, clave, b64(e.ct));
       var d = JSON.parse(new TextDecoder().decode(claro));
-      tarjeta('ok', 'Diploma válido', [
+      var M = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+      var pf = String(d.fecha).split(' de '), fnum = pf.length === 3 ? ('0' + pf[0]).slice(-2) + '/' + ('0' + (M.indexOf(pf[1]) + 1)).slice(-2) + '/' + pf[2] : d.fecha;
+      tarjeta('ok', 'El código ' + c + ' corresponde a un certificado válido, emitido el ' + fnum + ' a nombre de ' + d.nombre + '.', [
         ['A nombre de', d.nombre], ['Programa', d.curso], ['Duración', d.horas + ' horas'], ['Modalidad', d.modalidad],
         ['Emitido en', d.ciudad + ', el ' + d.fecha], ['Emitido por', d.emisor], ['Código', c]
       ], 'Constancia de participación en una capacitación.');
